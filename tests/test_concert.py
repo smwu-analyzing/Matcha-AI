@@ -1,7 +1,12 @@
 import pandas as pd
 import pytest
 
-from matcha_ai.features.concert import FEATURE_COLUMNS, TARGET, build_features
+from matcha_ai.features.concert import (
+    FEATURE_COLUMNS,
+    TARGET,
+    build_features,
+    parse_final_flag,
+)
 
 
 @pytest.fixture
@@ -95,3 +100,27 @@ def test_invalid_final_flag(history, concert, value):
 
     with pytest.raises(ValueError, match="is_final_show"):
         build_features(concert, history)
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (True, True),
+        (False, False),
+        (" TRUE ", True),
+        ("false", False),
+    ],
+)
+def test_parse_final_flag(value, expected):
+    result = parse_final_flag(pd.Series([value]))
+
+    assert bool(result.iloc[0]) is expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["yes", "", None],
+)
+def test_parse_final_flag_invalid(value):
+    with pytest.raises(ValueError, match="is_final_show"):
+        parse_final_flag(pd.Series([value]))

@@ -3,6 +3,7 @@ import pandas as pd
 from matcha_ai.features.concert import (
     TARGET,
     build_history_features,
+    parse_final_flag,
 )
 
 
@@ -31,9 +32,7 @@ def predict_baseline_1(data, train):
 
     records = train.assign(**{TARGET: targets})
 
-    group_medians = (
-        records.groupby(["artist", "concert_type"])[TARGET].median().to_dict()
-    )
+    group_medians = records.groupby(["artist", "concert_type"])[TARGET].median().to_dict()
 
     overall_median = targets.median()
 
@@ -61,41 +60,32 @@ def predict_baseline_1(data, train):
     return predictions
 
 
+def _predict_from_history(data, train, history_features):
+    same_tour = history_features["same_tour_previous_median"]
+
+    fallback = predict_baseline_1(data, train)
+
+    return same_tour.fillna(fallback)
+
+
 def predict_baseline_2(data, train, history):
     history_features = build_history_features(
         data,
         history,
     )
 
-    same_tour = history_features["same_tour_previous_median"]
-
-    fallback = predict_baseline_1(data, train)
-
-    return same_tour.fillna(fallback).rename("baseline_2")
+    return _predict_from_history(
+        data,
+        train,
+        history_features,
+    ).rename("baseline_2")
 
 
 MIN_FINAL_CORRECTION_SAMPLES = 3
 
 
-def _final_show_mask(data):
-    flag = (
-        data["is_final_show"]
-        .astype("string")
-        .str.strip()
-        .str.lower()
-        .map({"true": True, "false": False})
-    )
-
-    if flag.isna().any():
-        raise ValueError("is_final_show must be True or False")
-
-    return flag.astype(bool)
-
-
 def fit_final_show_correction(train):
-    records = (
-        train[train["confidence_grade"].isin(["A", "B"])].copy().reset_index(drop=True)
-    )
+    records = train[train["confidence_grade"].isin(["A", "B"])].copy().reset_index(drop=True)
 
     if records.empty:
         return 0.0, 0
@@ -105,7 +95,7 @@ def fit_final_show_correction(train):
         records,
     )
 
-    eligible = _final_show_mask(records) & history_features[
+    eligible = parse_final_flag(records["is_final_show"]) & history_features[
         "same_tour_history_exists"
     ].eq(1)
 
@@ -130,23 +120,22 @@ def fit_final_show_correction(train):
 
 
 def predict_baseline_3(data, train, history, correction):
-    base = predict_baseline_2(
-        data,
-        train,
-        history,
-    )
-
     history_features = build_history_features(
         data,
         history,
     )
 
-    eligible = _final_show_mask(data) & history_features["same_tour_history_exists"].eq(
-        1
+    base = _predict_from_history(
+        data,
+        train,
+        history_features,
     )
 
-    predictions = base.copy()
+    eligible = parse_final_flag(data["is_final_show"]) & history_features[
+        "same_tour_history_exists"
+    ].eq(1)
 
+    predictions = base.copy()
     predictions.loc[eligible] += correction
 
     return predictions.rename("baseline_3")
