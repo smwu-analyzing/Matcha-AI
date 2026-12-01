@@ -28,17 +28,6 @@ def build_basic_features(data):
 
     runtime = pd.to_numeric(data["official_runtime_min"], errors="raise")
 
-    final_flag = (
-        data["is_final_show"]
-        .astype("string")
-        .str.strip()
-        .str.lower()
-        .map({"true": 1, "false": 0})
-    )
-
-    if final_flag.isna().any():
-        raise ValueError("is_final_show must be True or False")
-
     X["artist"] = data["artist"]
     X["concert_type"] = data["concert_type"]
     X["day_of_week"] = dates.dt.day_name()
@@ -50,7 +39,7 @@ def build_basic_features(data):
 
     X["show_sequence"] = pd.to_numeric(data["show_sequence"], errors="raise")
 
-    X["is_final_show"] = final_flag.astype(int)
+    X["is_final_show"] = parse_final_flag(data["is_final_show"]).astype(int)
 
     return X
 
@@ -82,8 +71,7 @@ def build_history_features(data, history):
 
     for _, row in rows.iterrows():
         past = records[
-            (records["concert_date"] < row["concert_date"])
-            & (records["artist"] == row["artist"])
+            (records["concert_date"] < row["concert_date"]) & (records["artist"] == row["artist"])
         ]
 
         same_tour = past[past["tour_name"] == row["tour_name"]][TARGET]
@@ -118,3 +106,12 @@ def build_features(data, history):
     X = pd.concat([basic, historical], axis=1)
 
     return X[FEATURE_COLUMNS]
+
+
+def parse_final_flag(values):
+    flag = values.astype("string").str.strip().str.lower().map({"true": True, "false": False})
+
+    if flag.isna().any():
+        raise ValueError("is_final_show must be True or False")
+
+    return flag.astype(bool)
