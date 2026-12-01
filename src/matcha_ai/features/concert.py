@@ -29,11 +29,7 @@ def build_basic_features(data):
     runtime = pd.to_numeric(data["official_runtime_min"], errors="raise")
 
     final_flag = (
-        data["is_final_show"]
-        .astype("string")
-        .str.strip()
-        .str.lower()
-        .map({"true": 1, "false": 0})
+        data["is_final_show"].astype("string").str.strip().str.lower().map({"true": 1, "false": 0})
     )
 
     if final_flag.isna().any():
@@ -82,8 +78,7 @@ def build_history_features(data, history):
 
     for _, row in rows.iterrows():
         past = records[
-            (records["concert_date"] < row["concert_date"])
-            & (records["artist"] == row["artist"])
+            (records["concert_date"] < row["concert_date"]) & (records["artist"] == row["artist"])
         ]
 
         same_tour = past[past["tour_name"] == row["tour_name"]][TARGET]
