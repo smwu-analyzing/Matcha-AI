@@ -29,15 +29,11 @@ BINARY_FEATURES = [
 
 
 def build_preprocessor(feature_columns, scale_numeric):
-    categorical = [
-        column for column in feature_columns if column in CATEGORICAL_FEATURES
-    ]
+    categorical = [column for column in feature_columns if column in CATEGORICAL_FEATURES]
 
     binary = [column for column in feature_columns if column in BINARY_FEATURES]
 
-    numeric = [
-        column for column in feature_columns if column not in categorical + binary
-    ]
+    numeric = [column for column in feature_columns if column not in categorical + binary]
 
     numeric_steps = [
         (

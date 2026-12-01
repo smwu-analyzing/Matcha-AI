@@ -131,9 +131,7 @@ def test_imputer_uses_training_data(training_data):
     pipeline.fit(X, y)
 
     imputer = (
-        pipeline.named_steps["preprocessor"]
-        .named_transformers_["numeric"]
-        .named_steps["imputer"]
+        pipeline.named_steps["preprocessor"].named_transformers_["numeric"].named_steps["imputer"]
     )
 
     original_stats = imputer.statistics_.copy()
