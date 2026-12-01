@@ -36,6 +36,9 @@ def build_basic_features(data):
         .map({"true": 1, "false": 0})
     )
 
+    if final_flag.isna().any():
+        raise ValueError("is_final_show must be True or False")
+
     X["artist"] = data["artist"]
     X["concert_type"] = data["concert_type"]
     X["day_of_week"] = dates.dt.day_name()
