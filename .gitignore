@@ -36,3 +36,10 @@ outputs/
 .idea/
 .DS_Store
 Thumbs.db
+
+.env.mlflow
+!.env.mlflow.example
+mlruns/
+mlartifacts/
+mlflow.db
+*.zip
