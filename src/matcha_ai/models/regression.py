@@ -1,5 +1,5 @@
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import Pipeline
@@ -7,8 +7,10 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from matcha_ai.features.concert import (
     CATEGORICAL_FEATURES,
+    COLD_START_FEATURES,
     FEATURE_COLUMNS,
 )
+from matcha_ai.models.point_in_time import BASELINE_FEATURES
 
 CORE_FEATURES = [
     column
@@ -89,7 +91,7 @@ def build_regression_pipeline(
     if (
         not columns
         or len(columns) != len(set(columns))
-        or not set(columns).issubset(FEATURE_COLUMNS)
+        or not set(columns).issubset(FEATURE_COLUMNS + BASELINE_FEATURES + COLD_START_FEATURES)
     ):
         raise ValueError("Invalid feature columns")
 
@@ -104,6 +106,17 @@ def build_regression_pipeline(
             min_samples_leaf=2,
             random_state=42,
             n_jobs=-1,
+        )
+        scale_numeric = False
+
+    elif model_name == "gradient_boosting":
+        estimator = GradientBoostingRegressor(
+            loss="absolute_error",
+            n_estimators=150,
+            learning_rate=0.05,
+            max_depth=2,
+            subsample=0.8,
+            random_state=42,
         )
         scale_numeric = False
 
