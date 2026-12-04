@@ -18,6 +18,11 @@ FEATURE_COLUMNS = CATEGORICAL_FEATURES + NUMERIC_FEATURES
 
 TARGET = "target_elapsed_min"
 
+COLD_START_FEATURES = [
+    "artist_previous_first_show_median",
+    "artist_type_previous_median",
+]
+
 
 def build_basic_features(data):
     X = pd.DataFrame(index=data.index)
@@ -115,3 +120,36 @@ def parse_final_flag(values):
         raise ValueError("is_final_show must be True or False")
 
     return flag.astype(bool)
+
+
+def build_cold_start_features(data, history):
+    records = history.loc[
+        history["confidence_grade"].isin(["A", "B"]),
+        ["artist", "concert_type", "tour_name", "show_sequence", "concert_date", TARGET],
+    ].copy()
+
+    records["concert_date"] = pd.to_datetime(records["concert_date"]).dt.normalize()
+    records[TARGET] = pd.to_numeric(records[TARGET], errors="raise")
+
+    dates = pd.to_datetime(data["concert_date"]).dt.normalize()
+
+    features = []
+
+    for (_, row), date in zip(data.iterrows(), dates):
+        past = records[(records["concert_date"] < date) & (records["artist"] == row["artist"])]
+
+        first_shows = past[
+            (past["tour_name"] != row["tour_name"])
+            & pd.to_numeric(past["show_sequence"], errors="coerce").eq(1)
+        ]
+
+        same_type = past[past["concert_type"] == row["concert_type"]]
+
+        features.append(
+            {
+                "artist_previous_first_show_median": first_shows[TARGET].median(),
+                "artist_type_previous_median": same_type[TARGET].median(),
+            }
+        )
+
+    return pd.DataFrame(features, index=data.index, columns=COLD_START_FEATURES)
