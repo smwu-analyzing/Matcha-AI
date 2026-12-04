@@ -47,7 +47,7 @@ def training_data():
 
 @pytest.mark.parametrize(
     "model_name",
-    ["ridge", "random_forest"],
+    ["ridge", "random_forest", "gradient_boosting"],
 )
 def test_model_prediction(model_name, training_data):
     X, y = training_data
@@ -68,7 +68,7 @@ def test_model_prediction(model_name, training_data):
 
 @pytest.mark.parametrize(
     "model_name",
-    ["ridge", "random_forest"],
+    ["ridge", "random_forest", "gradient_boosting"],
 )
 def test_unknown_artist(model_name, training_data):
     X, y = training_data
@@ -91,7 +91,7 @@ def test_unknown_artist(model_name, training_data):
 
 @pytest.mark.parametrize(
     "model_name",
-    ["ridge", "random_forest"],
+    ["ridge", "random_forest", "gradient_boosting"],
 )
 def test_all_missing_feature(model_name, training_data):
     X, y = training_data
@@ -176,8 +176,32 @@ def test_scaler_configuration():
 
     rf_numeric = rf.named_steps["preprocessor"].transformers[0][1]
 
+    gbr = build_regression_pipeline(
+        "gradient_boosting",
+        TEST_FEATURES,
+    )
+
+    gbr_numeric = gbr.named_steps["preprocessor"].transformers[0][1]
+
     assert "scaler" in ridge_numeric.named_steps
     assert "scaler" not in rf_numeric.named_steps
+    assert "scaler" not in gbr_numeric.named_steps
+
+
+def test_sample_weight_only_affects_model(training_data):
+    X, y = training_data
+
+    weighted = build_regression_pipeline("ridge", TEST_FEATURES)
+    weighted.fit(X, y, model__sample_weight=np.array([1.0, 1.0, 1.0, 0.0]))
+
+    uniform = build_regression_pipeline("ridge", TEST_FEATURES)
+    uniform.fit(X, y, model__sample_weight=np.ones(len(X)))
+
+    def scaler(pipeline):
+        return pipeline.named_steps["preprocessor"].named_transformers_["numeric"]["scaler"]
+
+    np.testing.assert_allclose(scaler(weighted).mean_, scaler(uniform).mean_)
+    assert not np.allclose(weighted.predict(X), uniform.predict(X))
 
 
 def test_invalid_feature_columns():
