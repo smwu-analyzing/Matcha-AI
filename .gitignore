@@ -43,3 +43,7 @@ mlruns/
 mlartifacts/
 mlflow.db
 *.zip
+
+# Versioned evaluation data: keep only the changelog
+data/processed_v*/*
+!data/processed_v*/CHANGELOG.md
